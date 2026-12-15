@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="Drift Lens is an interactive infrastructure drift review lab: compare desired and actual state, triage drift by severity and get review guidance. All data is synthetic."
+    />
+    <meta name="theme-color" content="#f3f1ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1217" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Drift Lens · Infrastructure drift review lab</title>
+    <script>
+      // Apply a saved theme before first paint so the page never flashes the wrong theme.
+      try {
+        var savedTheme = localStorage.getItem('drift-lens:theme');
+        if (savedTheme === 'light' || savedTheme === 'dark') {
+          document.documentElement.dataset.theme = savedTheme;
+        }
+      } catch (error) {
+        // Storage can be unavailable (private mode, sandboxed frames); the OS preference applies.
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Drift Lens needs JavaScript to run the drift review lab.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
