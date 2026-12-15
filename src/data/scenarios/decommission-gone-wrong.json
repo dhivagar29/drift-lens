@@ -1,0 +1,320 @@
+{
+  "id": "decommission-gone-wrong",
+  "title": "Decommission gone wrong",
+  "summary": "The legacy reporting stack was retired by hand, out of order, before the code change merged. Some of it is gone, some is half-gone, and some was left behind.",
+  "tour": [
+    "Sort by drift kind: six resources are missing, but they need different responses. Stateless pieces tagged for decommissioning just need the code change, while the database and table need investigation first.",
+    "Open the KMS key: it is scheduled for deletion while the final database snapshot (an added, unmanaged resource) is still encrypted with it.",
+    "The status.example.com record was never part of the decommission. Its removal is the one deletion to revert."
+  ],
+  "desired": {
+    "label": "IaC desired state · main @ 9b0d5e3",
+    "capturedAt": "2026-11-30T10:00:00Z",
+    "account": "123456789012",
+    "region": "us-east-1",
+    "resources": [
+      {
+        "type": "aws_db_instance",
+        "id": "legacy-reports-db",
+        "attributes": {
+          "engine": "postgres",
+          "engine_version": "14.12",
+          "instance_class": "db.m6g.large",
+          "allocated_storage": 500,
+          "storage_encrypted": true,
+          "kms_key_id": "alias/legacy-reports",
+          "multi_az": false,
+          "publicly_accessible": false,
+          "backup_retention_period": 14,
+          "deletion_protection": true,
+          "port": 5432,
+          "endpoint": "legacy-reports-db.internal.example.com",
+          "tags": { "lifecycle": "decommissioning", "managed_by": "iac", "owner": "reporting-team" }
+        }
+      },
+      {
+        "type": "aws_dynamodb_table",
+        "id": "legacy-report-jobs",
+        "attributes": {
+          "billing_mode": "PAY_PER_REQUEST",
+          "hash_key": "job_id",
+          "range_key": "submitted_at",
+          "point_in_time_recovery": true,
+          "server_side_encryption": { "enabled": true, "kms_key_id": "alias/legacy-reports" },
+          "deletion_protection": true,
+          "tags": { "lifecycle": "decommissioning", "managed_by": "iac", "owner": "reporting-team" }
+        }
+      },
+      {
+        "type": "aws_lb",
+        "id": "legacy-reports-alb",
+        "attributes": {
+          "scheme": "internal",
+          "load_balancer_type": "application",
+          "dns_name": "legacy-reports-alb.lb.example.net",
+          "idle_timeout": 60,
+          "deletion_protection": false,
+          "access_logs": { "enabled": true, "bucket": "example-access-logs" },
+          "subnets": ["demo-private-a"],
+          "security_groups": ["legacy-reports-sg"],
+          "tags": { "lifecycle": "decommissioning", "managed_by": "iac", "owner": "reporting-team" }
+        }
+      },
+      {
+        "type": "aws_security_group",
+        "id": "legacy-reports-sg",
+        "attributes": {
+          "vpc_id": "demo-vpc",
+          "description": "Legacy reporting service",
+          "ingress": [
+            {
+              "name": "https-internal",
+              "protocol": "tcp",
+              "from_port": 443,
+              "to_port": 443,
+              "cidr_blocks": ["10.20.0.0/16"]
+            }
+          ],
+          "egress": [
+            {
+              "name": "to-database",
+              "protocol": "tcp",
+              "from_port": 5432,
+              "to_port": 5432,
+              "cidr_blocks": ["10.20.1.0/24"]
+            }
+          ],
+          "tags": { "lifecycle": "decommissioning", "managed_by": "iac", "owner": "reporting-team" }
+        }
+      },
+      {
+        "type": "aws_route53_record",
+        "id": "reports.example.com",
+        "attributes": {
+          "zone": "example.com",
+          "name": "reports.example.com",
+          "record_type": "CNAME",
+          "ttl": 300,
+          "records": ["legacy-reports-alb.lb.example.net"],
+          "tags": { "lifecycle": "decommissioning", "owner": "reporting-team" }
+        }
+      },
+      {
+        "type": "aws_route53_record",
+        "id": "status.example.com",
+        "attributes": {
+          "zone": "example.com",
+          "name": "status.example.com",
+          "record_type": "CNAME",
+          "ttl": 300,
+          "records": ["status-page.example.org"],
+          "tags": { "owner": "sre-team" }
+        }
+      },
+      {
+        "type": "aws_kms_key",
+        "id": "legacy-reports-key",
+        "attributes": {
+          "description": "Encrypts legacy reporting data and backups",
+          "key_state": "Enabled",
+          "enable_key_rotation": true,
+          "deletion_window_in_days": 30,
+          "aliases": ["alias/legacy-reports"],
+          "tags": { "lifecycle": "decommissioning", "managed_by": "iac", "owner": "reporting-team" }
+        }
+      },
+      {
+        "type": "aws_s3_bucket",
+        "id": "example-legacy-archive",
+        "attributes": {
+          "acl": "private",
+          "public_access_block": {
+            "block_public_acls": true,
+            "block_public_policy": true,
+            "ignore_public_acls": true,
+            "restrict_public_buckets": true
+          },
+          "server_side_encryption": { "enabled": true, "algorithm": "AES256" },
+          "versioning": { "enabled": true },
+          "lifecycle_rules": [
+            {
+              "id": "retain-seven-years",
+              "enabled": true,
+              "transition_days": 30,
+              "storage_class": "DEEP_ARCHIVE",
+              "expiration_days": 2555
+            }
+          ],
+          "tags": { "managed_by": "iac", "owner": "records-management", "retention": "7y" }
+        }
+      },
+      {
+        "type": "aws_iam_role",
+        "id": "legacy-reports-role",
+        "attributes": {
+          "arn": "arn:aws:iam::123456789012:role/legacy-reports-role",
+          "trusted_service": "ecs-tasks",
+          "max_session_duration": 3600,
+          "managed_policies": ["reports-readonly"],
+          "tags": { "managed_by": "iac", "owner": "reporting-team" }
+        }
+      },
+      {
+        "type": "aws_cloudwatch_log_group",
+        "id": "legacy-reports-logs",
+        "attributes": {
+          "name": "/legacy/reports",
+          "retention_in_days": 365,
+          "kms_key_id": "alias/demo-logs",
+          "tags": { "managed_by": "iac", "owner": "reporting-team" }
+        }
+      },
+      {
+        "type": "aws_vpc",
+        "id": "demo-vpc",
+        "attributes": {
+          "cidr_block": "10.20.0.0/16",
+          "enable_dns_hostnames": true,
+          "enable_dns_support": true,
+          "flow_logs": { "enabled": true, "destination": "demo-flow-logs" },
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "platform-team" }
+        }
+      },
+      {
+        "type": "aws_subnet",
+        "id": "demo-private-a",
+        "attributes": {
+          "vpc_id": "demo-vpc",
+          "cidr_block": "10.20.1.0/24",
+          "availability_zone": "us-east-1a",
+          "map_public_ip_on_launch": false,
+          "tags": { "environment": "production", "managed_by": "iac", "tier": "private" }
+        }
+      }
+    ]
+  },
+  "actual": {
+    "label": "Live inventory scan",
+    "capturedAt": "2026-12-01T06:00:00Z",
+    "account": "123456789012",
+    "region": "us-east-1",
+    "resources": [
+      {
+        "type": "aws_kms_key",
+        "id": "legacy-reports-key",
+        "attributes": {
+          "description": "Encrypts legacy reporting data and backups",
+          "key_state": "PendingDeletion",
+          "enable_key_rotation": true,
+          "deletion_window_in_days": 7,
+          "aliases": ["alias/legacy-reports"],
+          "tags": { "lifecycle": "decommissioning", "managed_by": "iac", "owner": "reporting-team" }
+        }
+      },
+      {
+        "type": "aws_s3_bucket",
+        "id": "example-legacy-archive",
+        "attributes": {
+          "acl": "private",
+          "public_access_block": {
+            "block_public_acls": true,
+            "block_public_policy": true,
+            "ignore_public_acls": true,
+            "restrict_public_buckets": true
+          },
+          "server_side_encryption": { "enabled": true, "algorithm": "AES256" },
+          "versioning": { "enabled": true },
+          "lifecycle_rules": [
+            {
+              "id": "retain-seven-years",
+              "enabled": true,
+              "transition_days": 30,
+              "storage_class": "DEEP_ARCHIVE",
+              "expiration_days": 1
+            }
+          ],
+          "tags": { "managed_by": "iac", "owner": "records-management", "retention": "7y" }
+        }
+      },
+      {
+        "type": "aws_iam_role",
+        "id": "legacy-reports-role",
+        "attributes": {
+          "arn": "arn:aws:iam::123456789012:role/legacy-reports-role",
+          "trusted_service": "ecs-tasks",
+          "max_session_duration": 3600,
+          "managed_policies": ["reports-readonly"],
+          "tags": { "lifecycle": "decommissioning", "managed_by": "iac", "owner": "reporting-team" }
+        }
+      },
+      {
+        "type": "aws_cloudwatch_log_group",
+        "id": "legacy-reports-logs",
+        "attributes": {
+          "name": "/legacy/reports",
+          "retention_in_days": 365,
+          "kms_key_id": "alias/demo-logs",
+          "tags": { "managed_by": "iac", "owner": "reporting-team" }
+        }
+      },
+      {
+        "type": "aws_vpc",
+        "id": "demo-vpc",
+        "attributes": {
+          "cidr_block": "10.20.0.0/16",
+          "enable_dns_hostnames": true,
+          "enable_dns_support": true,
+          "flow_logs": { "enabled": true, "destination": "demo-flow-logs" },
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "platform-team" }
+        }
+      },
+      {
+        "type": "aws_subnet",
+        "id": "demo-private-a",
+        "attributes": {
+          "vpc_id": "demo-vpc",
+          "cidr_block": "10.20.1.0/24",
+          "availability_zone": "us-east-1a",
+          "map_public_ip_on_launch": false,
+          "tags": { "environment": "production", "managed_by": "iac", "tier": "private" }
+        }
+      },
+      {
+        "type": "aws_db_snapshot",
+        "id": "legacy-reports-db-final",
+        "attributes": {
+          "source_db": "legacy-reports-db",
+          "snapshot_type": "manual",
+          "engine": "postgres",
+          "allocated_storage": 500,
+          "encrypted": true,
+          "kms_key_id": "alias/legacy-reports",
+          "created_at": "2026-11-30T22:41:00Z",
+          "tags": { "created_by": "reporting-oncall" }
+        }
+      },
+      {
+        "type": "aws_ebs_volume",
+        "id": "legacy-reports-scratch",
+        "attributes": {
+          "size": 200,
+          "volume_type": "gp3",
+          "availability_zone": "us-east-1a",
+          "encrypted": false,
+          "attached_to": null,
+          "tags": { "name": "reports-scratch" }
+        }
+      },
+      {
+        "type": "aws_eip",
+        "id": "legacy-reports-eip",
+        "attributes": {
+          "public_ip": "203.0.113.40",
+          "domain": "vpc",
+          "association_id": null,
+          "tags": { "name": "legacy-reports-egress" }
+        }
+      }
+    ]
+  }
+}

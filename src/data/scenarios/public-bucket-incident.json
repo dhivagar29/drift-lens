@@ -1,0 +1,470 @@
+{
+  "id": "public-bucket-incident",
+  "title": "Public bucket incident",
+  "summary": "To share a quarterly export, someone made a reporting bucket public from the console and spun up a scratch bucket for good measure. The morning scan caught both.",
+  "tour": [
+    "Open example-reports-bucket: the public ACL is critical, and the related rows show exactly which fields triggered each finding.",
+    "Compare it with example-static-site. It is public too, but by design, so only its tag change is flagged.",
+    "Filter to Added to find the unmanaged scratch bucket whose policy grants read access to everyone."
+  ],
+  "desired": {
+    "label": "IaC desired state · main @ 4f2c1a9",
+    "capturedAt": "2026-10-05T08:00:00Z",
+    "account": "123456789012",
+    "region": "us-east-1",
+    "resources": [
+      {
+        "type": "aws_s3_bucket",
+        "id": "example-reports-bucket",
+        "attributes": {
+          "acl": "private",
+          "public_access_block": {
+            "block_public_acls": true,
+            "block_public_policy": true,
+            "ignore_public_acls": true,
+            "restrict_public_buckets": true
+          },
+          "server_side_encryption": {
+            "enabled": true,
+            "algorithm": "aws:kms",
+            "kms_key_id": "alias/example-reports"
+          },
+          "versioning": { "enabled": true },
+          "logging": { "enabled": true, "target_bucket": "example-access-logs" },
+          "lifecycle_rules": [
+            {
+              "id": "archive-after-90-days",
+              "enabled": true,
+              "transition_days": 90,
+              "storage_class": "GLACIER"
+            }
+          ],
+          "policy": {
+            "statements": [
+              {
+                "sid": "ReportingRoleRead",
+                "effect": "Allow",
+                "principals": ["arn:aws:iam::123456789012:role/demo-reporting-role"],
+                "actions": ["s3:GetObject"],
+                "resources": ["arn:aws:s3:::example-reports-bucket/*"]
+              }
+            ]
+          },
+          "etag": "71ad0c4e9f3b",
+          "last_modified": "2026-10-04T17:31:12Z",
+          "tags": {
+            "data_classification": "confidential",
+            "environment": "production",
+            "managed_by": "iac",
+            "owner": "data-platform"
+          }
+        }
+      },
+      {
+        "type": "aws_s3_bucket",
+        "id": "example-static-site",
+        "attributes": {
+          "acl": "public-read",
+          "public_access_block": {
+            "block_public_acls": false,
+            "block_public_policy": false,
+            "ignore_public_acls": false,
+            "restrict_public_buckets": false
+          },
+          "server_side_encryption": { "enabled": true, "algorithm": "AES256" },
+          "versioning": { "enabled": true },
+          "website": { "index_document": "index.html", "error_document": "404.html" },
+          "tags": {
+            "data_classification": "public",
+            "environment": "production",
+            "managed_by": "iac",
+            "owner": "web-team"
+          }
+        }
+      },
+      {
+        "type": "aws_s3_bucket",
+        "id": "example-access-logs",
+        "attributes": {
+          "acl": "log-delivery-write",
+          "public_access_block": {
+            "block_public_acls": true,
+            "block_public_policy": true,
+            "ignore_public_acls": true,
+            "restrict_public_buckets": true
+          },
+          "server_side_encryption": { "enabled": true, "algorithm": "AES256" },
+          "versioning": { "enabled": true },
+          "lifecycle_rules": [
+            { "id": "expire-access-logs", "enabled": true, "expiration_days": 400 }
+          ],
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "security" }
+        }
+      },
+      {
+        "type": "aws_s3_bucket",
+        "id": "example-reports-archive",
+        "attributes": {
+          "acl": "private",
+          "public_access_block": {
+            "block_public_acls": true,
+            "block_public_policy": true,
+            "ignore_public_acls": true,
+            "restrict_public_buckets": true
+          },
+          "server_side_encryption": {
+            "enabled": true,
+            "algorithm": "aws:kms",
+            "kms_key_id": "alias/example-reports"
+          },
+          "versioning": { "enabled": true },
+          "logging": { "enabled": true, "target_bucket": "example-access-logs" },
+          "tags": {
+            "data_classification": "confidential",
+            "environment": "production",
+            "managed_by": "iac",
+            "owner": "data-platform"
+          }
+        }
+      },
+      {
+        "type": "aws_iam_role",
+        "id": "demo-reporting-role",
+        "attributes": {
+          "arn": "arn:aws:iam::123456789012:role/demo-reporting-role",
+          "trusted_service": "lambda",
+          "max_session_duration": 3600,
+          "managed_policies": ["reports-readonly"],
+          "inline_policies": [
+            {
+              "name": "read-reports",
+              "statements": [
+                {
+                  "sid": "ReadReports",
+                  "effect": "Allow",
+                  "actions": ["s3:GetObject", "s3:ListBucket"],
+                  "resources": [
+                    "arn:aws:s3:::example-reports-bucket",
+                    "arn:aws:s3:::example-reports-bucket/*"
+                  ]
+                }
+              ]
+            }
+          ],
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "data-platform" }
+        }
+      },
+      {
+        "type": "aws_iam_policy",
+        "id": "reports-readonly",
+        "attributes": {
+          "arn": "arn:aws:iam::123456789012:policy/reports-readonly",
+          "description": "Read-only access to report metadata",
+          "statements": [
+            {
+              "sid": "DescribeReports",
+              "effect": "Allow",
+              "actions": ["s3:GetBucketLocation", "s3:ListBucket"],
+              "resources": ["arn:aws:s3:::example-reports-bucket"]
+            }
+          ],
+          "attached_to": ["demo-reporting-role"]
+        }
+      },
+      {
+        "type": "aws_kms_key",
+        "id": "example-reports-key",
+        "attributes": {
+          "description": "Encrypts report exports",
+          "key_state": "Enabled",
+          "enable_key_rotation": true,
+          "deletion_window_in_days": 30,
+          "aliases": ["alias/example-reports"],
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "data-platform" }
+        }
+      },
+      {
+        "type": "aws_lambda_function",
+        "id": "report-exporter",
+        "attributes": {
+          "runtime": "python3.13",
+          "handler": "exporter.handler",
+          "memory_size": 1024,
+          "timeout": 300,
+          "role": "arn:aws:iam::123456789012:role/demo-reporting-role",
+          "environment": {
+            "variables": { "EXPORT_BUCKET": "example-reports-bucket", "EXPORT_FORMAT": "parquet" }
+          },
+          "last_modified": "2026-09-28T10:02:44Z",
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "data-platform" }
+        }
+      },
+      {
+        "type": "aws_cloudwatch_log_group",
+        "id": "reports-audit-logs",
+        "attributes": {
+          "name": "/reports/audit",
+          "retention_in_days": 365,
+          "kms_key_id": "alias/example-reports",
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "security" }
+        }
+      },
+      {
+        "type": "aws_vpc",
+        "id": "demo-vpc",
+        "attributes": {
+          "cidr_block": "10.20.0.0/16",
+          "enable_dns_hostnames": true,
+          "enable_dns_support": true,
+          "flow_logs": { "enabled": true, "destination": "demo-flow-logs" },
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "platform-team" }
+        }
+      }
+    ]
+  },
+  "actual": {
+    "label": "Live inventory scan",
+    "capturedAt": "2026-10-06T06:15:00Z",
+    "account": "123456789012",
+    "region": "us-east-1",
+    "resources": [
+      {
+        "type": "aws_s3_bucket",
+        "id": "example-reports-bucket",
+        "attributes": {
+          "acl": "public-read",
+          "public_access_block": {
+            "block_public_acls": false,
+            "block_public_policy": false,
+            "ignore_public_acls": false,
+            "restrict_public_buckets": false
+          },
+          "server_side_encryption": {
+            "enabled": true,
+            "algorithm": "aws:kms",
+            "kms_key_id": "alias/example-reports"
+          },
+          "versioning": { "enabled": true },
+          "logging": { "enabled": false, "target_bucket": "example-access-logs" },
+          "lifecycle_rules": [
+            {
+              "id": "archive-after-90-days",
+              "enabled": true,
+              "transition_days": 90,
+              "storage_class": "GLACIER"
+            }
+          ],
+          "policy": {
+            "statements": [
+              {
+                "sid": "ReportingRoleRead",
+                "effect": "Allow",
+                "principals": ["arn:aws:iam::123456789012:role/demo-reporting-role"],
+                "actions": ["s3:GetObject"],
+                "resources": ["arn:aws:s3:::example-reports-bucket/*"]
+              }
+            ]
+          },
+          "etag": "e5c28a0d17f6",
+          "last_modified": "2026-10-05T19:44:03Z",
+          "tags": {
+            "data_classification": "confidential",
+            "environment": "production",
+            "managed_by": "iac",
+            "owner": "data-platform",
+            "shared_with": "quarterly-review"
+          }
+        }
+      },
+      {
+        "type": "aws_s3_bucket",
+        "id": "example-static-site",
+        "attributes": {
+          "acl": "public-read",
+          "public_access_block": {
+            "block_public_acls": false,
+            "block_public_policy": false,
+            "ignore_public_acls": false,
+            "restrict_public_buckets": false
+          },
+          "server_side_encryption": { "enabled": true, "algorithm": "AES256" },
+          "versioning": { "enabled": true },
+          "website": { "index_document": "index.html", "error_document": "404.html" },
+          "tags": {
+            "data_classification": "public",
+            "environment": "production",
+            "managed_by": "iac",
+            "owner": "marketing-web"
+          }
+        }
+      },
+      {
+        "type": "aws_s3_bucket",
+        "id": "example-access-logs",
+        "attributes": {
+          "acl": "log-delivery-write",
+          "public_access_block": {
+            "block_public_acls": true,
+            "block_public_policy": true,
+            "ignore_public_acls": true,
+            "restrict_public_buckets": true
+          },
+          "server_side_encryption": { "enabled": true, "algorithm": "AES256" },
+          "versioning": { "enabled": true },
+          "lifecycle_rules": [
+            { "id": "expire-access-logs", "enabled": true, "expiration_days": 400 }
+          ],
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "security" }
+        }
+      },
+      {
+        "type": "aws_s3_bucket",
+        "id": "example-reports-archive",
+        "attributes": {
+          "acl": "private",
+          "public_access_block": {
+            "block_public_acls": true,
+            "block_public_policy": true,
+            "ignore_public_acls": true,
+            "restrict_public_buckets": true
+          },
+          "server_side_encryption": {
+            "enabled": true,
+            "algorithm": "aws:kms",
+            "kms_key_id": "alias/example-reports"
+          },
+          "versioning": { "enabled": false },
+          "logging": { "enabled": true, "target_bucket": "example-access-logs" },
+          "tags": {
+            "data_classification": "confidential",
+            "environment": "production",
+            "managed_by": "iac",
+            "owner": "data-platform"
+          }
+        }
+      },
+      {
+        "type": "aws_iam_role",
+        "id": "demo-reporting-role",
+        "attributes": {
+          "arn": "arn:aws:iam::123456789012:role/demo-reporting-role",
+          "trusted_service": "lambda",
+          "max_session_duration": 3600,
+          "managed_policies": ["reports-readonly"],
+          "inline_policies": [
+            {
+              "name": "read-reports",
+              "statements": [
+                {
+                  "sid": "ReadReports",
+                  "effect": "Allow",
+                  "actions": ["s3:*"],
+                  "resources": [
+                    "arn:aws:s3:::example-reports-bucket",
+                    "arn:aws:s3:::example-reports-bucket/*"
+                  ]
+                }
+              ]
+            }
+          ],
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "data-platform" }
+        }
+      },
+      {
+        "type": "aws_iam_policy",
+        "id": "reports-readonly",
+        "attributes": {
+          "arn": "arn:aws:iam::123456789012:policy/reports-readonly",
+          "description": "Read-only access to report metadata",
+          "statements": [
+            {
+              "sid": "DescribeReports",
+              "effect": "Allow",
+              "actions": ["s3:ListBucket", "s3:GetBucketLocation"],
+              "resources": ["arn:aws:s3:::example-reports-bucket"]
+            }
+          ],
+          "attached_to": ["demo-reporting-role"]
+        }
+      },
+      {
+        "type": "aws_kms_key",
+        "id": "example-reports-key",
+        "attributes": {
+          "description": "Encrypts report exports",
+          "key_state": "Enabled",
+          "enable_key_rotation": false,
+          "deletion_window_in_days": 30,
+          "aliases": ["alias/example-reports"],
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "data-platform" }
+        }
+      },
+      {
+        "type": "aws_lambda_function",
+        "id": "report-exporter",
+        "attributes": {
+          "runtime": "python3.13",
+          "handler": "exporter.handler",
+          "memory_size": 1024,
+          "timeout": 300,
+          "role": "arn:aws:iam::123456789012:role/demo-reporting-role",
+          "environment": {
+            "variables": { "EXPORT_BUCKET": "example-share-tmp", "EXPORT_FORMAT": "parquet" }
+          },
+          "last_modified": "2026-10-05T19:51:17Z",
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "data-platform" }
+        }
+      },
+      {
+        "type": "aws_cloudwatch_log_group",
+        "id": "reports-audit-logs",
+        "attributes": {
+          "name": "/reports/audit",
+          "retention_in_days": 365,
+          "kms_key_id": "alias/example-reports",
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "security" }
+        }
+      },
+      {
+        "type": "aws_vpc",
+        "id": "demo-vpc",
+        "attributes": {
+          "cidr_block": "10.20.0.0/16",
+          "enable_dns_hostnames": true,
+          "enable_dns_support": true,
+          "flow_logs": { "enabled": true, "destination": "demo-flow-logs" },
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "platform-team" }
+        }
+      },
+      {
+        "type": "aws_s3_bucket",
+        "id": "example-share-tmp",
+        "attributes": {
+          "acl": "private",
+          "public_access_block": {
+            "block_public_acls": false,
+            "block_public_policy": false,
+            "ignore_public_acls": false,
+            "restrict_public_buckets": false
+          },
+          "server_side_encryption": { "enabled": false },
+          "versioning": { "enabled": false },
+          "policy": {
+            "statements": [
+              {
+                "sid": "PublicRead",
+                "effect": "Allow",
+                "principals": ["*"],
+                "actions": ["s3:GetObject"],
+                "resources": ["arn:aws:s3:::example-share-tmp/*"]
+              }
+            ]
+          },
+          "etag": "0b9e6f21d4c7",
+          "last_modified": "2026-10-05T19:38:56Z",
+          "tags": { "created_by": "analyst-console" }
+        }
+      }
+    ]
+  }
+}

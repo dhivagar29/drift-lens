@@ -1,0 +1,584 @@
+{
+  "id": "console-hotfix-sprawl",
+  "title": "Console hotfix sprawl",
+  "summary": "A Friday-night incident on the demo API was patched live from the console. The outage is over; the drift it left behind is not.",
+  "tour": [
+    "Start with the two critical items: a debug SSH rule open to the world and a temporary admin policy that was never removed.",
+    "Compare the scale-ups (instance type, Auto Scaling capacity, Lambda memory) with the security changes: the rules suggest codifying one and reverting the other.",
+    "Open the DNS record for api.example.com to see a target repointed straight at an IP address, bypassing the load balancer."
+  ],
+  "desired": {
+    "label": "IaC desired state · main @ 7c41e2a",
+    "capturedAt": "2026-11-13T09:00:00Z",
+    "account": "123456789012",
+    "region": "us-east-1",
+    "resources": [
+      {
+        "type": "aws_vpc",
+        "id": "demo-vpc",
+        "attributes": {
+          "cidr_block": "10.20.0.0/16",
+          "enable_dns_hostnames": true,
+          "enable_dns_support": true,
+          "flow_logs": { "enabled": true, "destination": "demo-flow-logs" },
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "platform-team" }
+        }
+      },
+      {
+        "type": "aws_subnet",
+        "id": "demo-private-a",
+        "attributes": {
+          "vpc_id": "demo-vpc",
+          "cidr_block": "10.20.1.0/24",
+          "availability_zone": "us-east-1a",
+          "map_public_ip_on_launch": false,
+          "tags": { "environment": "production", "managed_by": "iac", "tier": "private" }
+        }
+      },
+      {
+        "type": "aws_subnet",
+        "id": "demo-public-a",
+        "attributes": {
+          "vpc_id": "demo-vpc",
+          "cidr_block": "10.20.101.0/24",
+          "availability_zone": "us-east-1a",
+          "map_public_ip_on_launch": true,
+          "tags": { "environment": "production", "managed_by": "iac", "tier": "public" }
+        }
+      },
+      {
+        "type": "aws_security_group",
+        "id": "demo-alb-sg",
+        "attributes": {
+          "vpc_id": "demo-vpc",
+          "description": "Public load balancer",
+          "ingress": [
+            {
+              "name": "https-public",
+              "protocol": "tcp",
+              "from_port": 443,
+              "to_port": 443,
+              "cidr_blocks": ["0.0.0.0/0"],
+              "ipv6_cidr_blocks": ["::/0"],
+              "description": "Public HTTPS"
+            }
+          ],
+          "egress": [
+            {
+              "name": "to-app",
+              "protocol": "tcp",
+              "from_port": 8080,
+              "to_port": 8080,
+              "cidr_blocks": ["10.20.1.0/24"]
+            }
+          ],
+          "tags": { "environment": "production", "managed_by": "iac" }
+        }
+      },
+      {
+        "type": "aws_security_group",
+        "id": "demo-app-sg",
+        "attributes": {
+          "vpc_id": "demo-vpc",
+          "description": "Application tier",
+          "ingress": [
+            {
+              "name": "http-from-alb",
+              "protocol": "tcp",
+              "from_port": 8080,
+              "to_port": 8080,
+              "cidr_blocks": ["10.20.101.0/24"],
+              "description": "App traffic from the load balancer"
+            }
+          ],
+          "egress": [
+            {
+              "name": "all-outbound",
+              "protocol": "-1",
+              "from_port": 0,
+              "to_port": 0,
+              "cidr_blocks": ["0.0.0.0/0"]
+            }
+          ],
+          "tags": { "environment": "production", "managed_by": "iac" }
+        }
+      },
+      {
+        "type": "aws_instance",
+        "id": "demo-api-1",
+        "attributes": {
+          "ami": "ami-0a1b2c3d4e5f60718",
+          "instance_type": "t3.medium",
+          "subnet_id": "demo-private-a",
+          "private_ip": "10.20.1.15",
+          "public_ip": null,
+          "security_groups": ["demo-app-sg"],
+          "iam_instance_profile": "demo-api-role",
+          "monitoring": true,
+          "metadata_options": { "http_tokens": "required" },
+          "root_volume": { "size": 30, "encrypted": true },
+          "tags": { "environment": "production", "managed_by": "iac", "service": "demo-api" }
+        }
+      },
+      {
+        "type": "aws_autoscaling_group",
+        "id": "demo-api-asg",
+        "attributes": {
+          "launch_template": "demo-api-lt",
+          "min_size": 2,
+          "max_size": 6,
+          "desired_capacity": 3,
+          "health_check_type": "ELB",
+          "subnets": ["demo-private-a"],
+          "target_groups": ["demo-api-tg"],
+          "tags": { "environment": "production", "managed_by": "iac", "service": "demo-api" }
+        }
+      },
+      {
+        "type": "aws_lambda_function",
+        "id": "demo-thumbnailer",
+        "attributes": {
+          "runtime": "nodejs22.x",
+          "handler": "index.handler",
+          "memory_size": 512,
+          "timeout": 30,
+          "role": "arn:aws:iam::123456789012:role/demo-thumbnailer-role",
+          "environment": {
+            "variables": { "LOG_LEVEL": "info", "OUTPUT_BUCKET": "example-uploads-bucket" }
+          },
+          "last_modified": "2026-11-10T14:22:05Z",
+          "tags": { "environment": "production", "managed_by": "iac", "service": "thumbnails" }
+        }
+      },
+      {
+        "type": "aws_iam_role",
+        "id": "demo-api-role",
+        "attributes": {
+          "arn": "arn:aws:iam::123456789012:role/demo-api-role",
+          "trusted_service": "ec2",
+          "max_session_duration": 3600,
+          "managed_policies": ["demo-api-base"],
+          "inline_policies": [
+            {
+              "name": "uploads",
+              "statements": [
+                {
+                  "sid": "UploadObjects",
+                  "effect": "Allow",
+                  "actions": ["s3:GetObject", "s3:PutObject"],
+                  "resources": ["arn:aws:s3:::example-uploads-bucket/*"]
+                }
+              ]
+            }
+          ],
+          "tags": { "environment": "production", "managed_by": "iac", "service": "demo-api" }
+        }
+      },
+      {
+        "type": "aws_cloudwatch_log_group",
+        "id": "demo-api-logs",
+        "attributes": {
+          "name": "/demo/api",
+          "retention_in_days": 90,
+          "kms_key_id": "alias/demo-logs",
+          "tags": { "environment": "production", "managed_by": "iac", "service": "demo-api" }
+        }
+      },
+      {
+        "type": "aws_db_instance",
+        "id": "demo-db",
+        "attributes": {
+          "engine": "postgres",
+          "engine_version": "16.4",
+          "instance_class": "db.r6g.large",
+          "allocated_storage": 100,
+          "storage_encrypted": true,
+          "kms_key_id": "alias/demo-db",
+          "multi_az": true,
+          "publicly_accessible": false,
+          "backup_retention_period": 7,
+          "deletion_protection": true,
+          "port": 5432,
+          "endpoint": "demo-db.internal.example.com",
+          "tags": { "environment": "production", "managed_by": "iac", "service": "demo-api" }
+        }
+      },
+      {
+        "type": "aws_route53_record",
+        "id": "api.example.com",
+        "attributes": {
+          "zone": "example.com",
+          "name": "api.example.com",
+          "record_type": "CNAME",
+          "ttl": 300,
+          "records": ["demo-api-alb.lb.example.net"]
+        }
+      },
+      {
+        "type": "aws_lb",
+        "id": "demo-api-alb",
+        "attributes": {
+          "scheme": "internet-facing",
+          "load_balancer_type": "application",
+          "dns_name": "demo-api-alb.lb.example.net",
+          "idle_timeout": 60,
+          "deletion_protection": true,
+          "access_logs": { "enabled": true, "bucket": "example-access-logs" },
+          "subnets": ["demo-public-a"],
+          "security_groups": ["demo-alb-sg"],
+          "tags": { "environment": "production", "managed_by": "iac", "service": "demo-api" }
+        }
+      },
+      {
+        "type": "aws_s3_bucket",
+        "id": "example-uploads-bucket",
+        "attributes": {
+          "acl": "private",
+          "public_access_block": {
+            "block_public_acls": true,
+            "block_public_policy": true,
+            "ignore_public_acls": true,
+            "restrict_public_buckets": true
+          },
+          "server_side_encryption": {
+            "enabled": true,
+            "algorithm": "aws:kms",
+            "kms_key_id": "alias/demo-uploads"
+          },
+          "versioning": { "enabled": true },
+          "logging": { "enabled": true, "target_bucket": "example-access-logs" },
+          "etag": "9c1f3e7a2b4d",
+          "last_modified": "2026-11-12T23:58:41Z",
+          "tags": {
+            "cost_center": "cc-1042",
+            "environment": "production",
+            "managed_by": "iac",
+            "service": "thumbnails"
+          }
+        }
+      },
+      {
+        "type": "aws_kms_key",
+        "id": "demo-app-key",
+        "attributes": {
+          "description": "Encrypts demo application data",
+          "key_state": "Enabled",
+          "enable_key_rotation": true,
+          "deletion_window_in_days": 30,
+          "aliases": ["alias/demo-uploads", "alias/demo-logs", "alias/demo-db"],
+          "tags": { "environment": "production", "managed_by": "iac" }
+        }
+      }
+    ]
+  },
+  "actual": {
+    "label": "Live inventory scan",
+    "capturedAt": "2026-11-16T07:30:00Z",
+    "account": "123456789012",
+    "region": "us-east-1",
+    "resources": [
+      {
+        "type": "aws_vpc",
+        "id": "demo-vpc",
+        "attributes": {
+          "cidr_block": "10.20.0.0/16",
+          "enable_dns_hostnames": true,
+          "enable_dns_support": true,
+          "flow_logs": { "enabled": true, "destination": "demo-flow-logs" },
+          "tags": { "environment": "production", "managed_by": "iac", "owner": "platform-team" }
+        }
+      },
+      {
+        "type": "aws_subnet",
+        "id": "demo-private-a",
+        "attributes": {
+          "vpc_id": "demo-vpc",
+          "cidr_block": "10.20.1.0/24",
+          "availability_zone": "us-east-1a",
+          "map_public_ip_on_launch": false,
+          "tags": { "environment": "production", "managed_by": "iac", "tier": "private" }
+        }
+      },
+      {
+        "type": "aws_subnet",
+        "id": "demo-public-a",
+        "attributes": {
+          "vpc_id": "demo-vpc",
+          "cidr_block": "10.20.101.0/24",
+          "availability_zone": "us-east-1a",
+          "map_public_ip_on_launch": true,
+          "tags": { "environment": "production", "managed_by": "iac", "tier": "public" }
+        }
+      },
+      {
+        "type": "aws_security_group",
+        "id": "demo-alb-sg",
+        "attributes": {
+          "vpc_id": "demo-vpc",
+          "description": "Public load balancer",
+          "ingress": [
+            {
+              "name": "https-public",
+              "protocol": "tcp",
+              "from_port": 443,
+              "to_port": 443,
+              "cidr_blocks": ["0.0.0.0/0"],
+              "ipv6_cidr_blocks": ["::/0"],
+              "description": "Public HTTPS"
+            }
+          ],
+          "egress": [
+            {
+              "name": "to-app",
+              "protocol": "tcp",
+              "from_port": 8080,
+              "to_port": 8080,
+              "cidr_blocks": ["10.20.1.0/24"]
+            }
+          ],
+          "tags": { "environment": "production", "managed_by": "iac" }
+        }
+      },
+      {
+        "type": "aws_security_group",
+        "id": "demo-app-sg",
+        "attributes": {
+          "vpc_id": "demo-vpc",
+          "description": "Application tier",
+          "ingress": [
+            {
+              "name": "ssh-debug",
+              "protocol": "tcp",
+              "from_port": 22,
+              "to_port": 22,
+              "cidr_blocks": ["0.0.0.0/0"],
+              "description": "TEMP debug access, remove after incident"
+            },
+            {
+              "name": "http-from-alb",
+              "protocol": "tcp",
+              "from_port": 8080,
+              "to_port": 8080,
+              "cidr_blocks": ["10.20.101.0/24"],
+              "description": "App traffic from the load balancer"
+            }
+          ],
+          "egress": [
+            {
+              "name": "all-outbound",
+              "protocol": "-1",
+              "from_port": 0,
+              "to_port": 0,
+              "cidr_blocks": ["0.0.0.0/0"]
+            }
+          ],
+          "tags": { "environment": "production", "managed_by": "iac" }
+        }
+      },
+      {
+        "type": "aws_instance",
+        "id": "demo-api-1",
+        "attributes": {
+          "ami": "ami-0a1b2c3d4e5f60718",
+          "instance_type": "m5.xlarge",
+          "subnet_id": "demo-private-a",
+          "private_ip": "10.20.1.15",
+          "public_ip": null,
+          "security_groups": ["demo-app-sg"],
+          "iam_instance_profile": "demo-api-role",
+          "monitoring": true,
+          "metadata_options": { "http_tokens": "required" },
+          "root_volume": { "size": 30, "encrypted": true },
+          "tags": {
+            "environment": "production",
+            "hotfix": "inc-2481",
+            "managed_by": "iac",
+            "service": "demo-api"
+          }
+        }
+      },
+      {
+        "type": "aws_autoscaling_group",
+        "id": "demo-api-asg",
+        "attributes": {
+          "launch_template": "demo-api-lt",
+          "min_size": 2,
+          "max_size": 12,
+          "desired_capacity": 8,
+          "health_check_type": "ELB",
+          "subnets": ["demo-private-a"],
+          "target_groups": ["demo-api-tg"],
+          "tags": { "environment": "production", "managed_by": "iac", "service": "demo-api" }
+        }
+      },
+      {
+        "type": "aws_lambda_function",
+        "id": "demo-thumbnailer",
+        "attributes": {
+          "runtime": "nodejs22.x",
+          "handler": "index.handler",
+          "memory_size": 2048,
+          "timeout": 120,
+          "role": "arn:aws:iam::123456789012:role/demo-thumbnailer-role",
+          "environment": {
+            "variables": { "LOG_LEVEL": "debug", "OUTPUT_BUCKET": "example-uploads-bucket" }
+          },
+          "last_modified": "2026-11-13T21:47:30Z",
+          "tags": { "environment": "production", "managed_by": "iac", "service": "thumbnails" }
+        }
+      },
+      {
+        "type": "aws_iam_role",
+        "id": "demo-api-role",
+        "attributes": {
+          "arn": "arn:aws:iam::123456789012:role/demo-api-role",
+          "trusted_service": "ec2",
+          "max_session_duration": 3600,
+          "managed_policies": ["demo-api-base", "hotfix-admin-access"],
+          "inline_policies": [
+            {
+              "name": "uploads",
+              "statements": [
+                {
+                  "sid": "UploadObjects",
+                  "effect": "Allow",
+                  "actions": ["s3:*"],
+                  "resources": ["arn:aws:s3:::example-uploads-bucket/*"]
+                }
+              ]
+            }
+          ],
+          "tags": { "environment": "production", "managed_by": "iac", "service": "demo-api" }
+        }
+      },
+      {
+        "type": "aws_cloudwatch_log_group",
+        "id": "demo-api-logs",
+        "attributes": {
+          "name": "/demo/api",
+          "retention_in_days": 7,
+          "kms_key_id": "alias/demo-logs",
+          "tags": { "environment": "production", "managed_by": "iac", "service": "demo-api" }
+        }
+      },
+      {
+        "type": "aws_db_instance",
+        "id": "demo-db",
+        "attributes": {
+          "engine": "postgres",
+          "engine_version": "16.4",
+          "instance_class": "db.r6g.large",
+          "allocated_storage": 200,
+          "storage_encrypted": true,
+          "kms_key_id": "alias/demo-db",
+          "multi_az": true,
+          "publicly_accessible": false,
+          "backup_retention_period": 1,
+          "deletion_protection": true,
+          "port": 5432,
+          "endpoint": "demo-db.internal.example.com",
+          "tags": { "environment": "production", "managed_by": "iac", "service": "demo-api" }
+        }
+      },
+      {
+        "type": "aws_route53_record",
+        "id": "api.example.com",
+        "attributes": {
+          "zone": "example.com",
+          "name": "api.example.com",
+          "record_type": "A",
+          "ttl": 60,
+          "records": ["198.51.100.20"]
+        }
+      },
+      {
+        "type": "aws_lb",
+        "id": "demo-api-alb",
+        "attributes": {
+          "scheme": "internet-facing",
+          "load_balancer_type": "application",
+          "dns_name": "demo-api-alb.lb.example.net",
+          "idle_timeout": 300,
+          "deletion_protection": true,
+          "access_logs": { "enabled": true, "bucket": "example-access-logs" },
+          "subnets": ["demo-public-a"],
+          "security_groups": ["demo-alb-sg"],
+          "tags": { "environment": "production", "managed_by": "iac", "service": "demo-api" }
+        }
+      },
+      {
+        "type": "aws_s3_bucket",
+        "id": "example-uploads-bucket",
+        "attributes": {
+          "acl": "private",
+          "public_access_block": {
+            "block_public_acls": true,
+            "block_public_policy": true,
+            "ignore_public_acls": true,
+            "restrict_public_buckets": true
+          },
+          "server_side_encryption": {
+            "enabled": true,
+            "algorithm": "aws:kms",
+            "kms_key_id": "alias/demo-uploads"
+          },
+          "versioning": { "enabled": true },
+          "logging": { "enabled": true, "target_bucket": "example-access-logs" },
+          "etag": "4be07d91c2a8",
+          "last_modified": "2026-11-16T07:12:09Z",
+          "tags": {
+            "cost_center": "cc-2210",
+            "environment": "production",
+            "managed_by": "iac",
+            "service": "thumbnails"
+          }
+        }
+      },
+      {
+        "type": "aws_kms_key",
+        "id": "demo-app-key",
+        "attributes": {
+          "description": "Encrypts demo application data",
+          "key_state": "Enabled",
+          "enable_key_rotation": true,
+          "deletion_window_in_days": 30,
+          "aliases": ["alias/demo-db", "alias/demo-uploads", "alias/demo-logs"],
+          "tags": { "environment": "production", "managed_by": "iac" }
+        }
+      },
+      {
+        "type": "aws_instance",
+        "id": "debug-bastion",
+        "attributes": {
+          "ami": "ami-0f9e8d7c6b5a40312",
+          "instance_type": "t3.micro",
+          "subnet_id": "demo-public-a",
+          "private_ip": "10.20.101.37",
+          "public_ip": "203.0.113.10",
+          "security_groups": ["demo-app-sg"],
+          "monitoring": false,
+          "metadata_options": { "http_tokens": "optional" },
+          "root_volume": { "size": 8, "encrypted": true },
+          "tags": { "created_by": "oncall", "name": "debug-bastion" }
+        }
+      },
+      {
+        "type": "aws_iam_policy",
+        "id": "hotfix-admin-access",
+        "attributes": {
+          "arn": "arn:aws:iam::123456789012:policy/hotfix-admin-access",
+          "description": "Temporary access during incident INC-2481",
+          "statements": [
+            {
+              "sid": "TemporaryFullAccess",
+              "effect": "Allow",
+              "actions": ["*"],
+              "resources": ["*"]
+            }
+          ],
+          "attached_to": ["demo-api-role"]
+        }
+      }
+    ]
+  }
+}
