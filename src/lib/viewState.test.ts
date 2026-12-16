@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  countActiveFilters,
   defaultViewState,
   filtersAreDefault,
   parseViewHash,
@@ -74,5 +75,22 @@ describe('filtersAreDefault', () => {
     expect(filtersAreDefault({ ...defaults, hideReviewed: true })).toBe(false);
     expect(filtersAreDefault({ ...defaults, type: 'aws_vpc' })).toBe(false);
     expect(filtersAreDefault({ ...defaults, severities: ['critical'] })).toBe(false);
+  });
+});
+
+describe('countActiveFilters', () => {
+  it('counts changed filter controls, leaving the visible search box out', () => {
+    const defaults = defaultViewState('first-scenario');
+    expect(countActiveFilters(defaults)).toBe(0);
+    expect(countActiveFilters({ ...defaults, query: 'x' })).toBe(0);
+    expect(
+      countActiveFilters({
+        ...defaults,
+        kinds: ['added'],
+        severities: ['high'],
+        type: 'aws_vpc',
+        hideReviewed: true,
+      }),
+    ).toBe(4);
   });
 });

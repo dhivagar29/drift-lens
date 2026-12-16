@@ -1,0 +1,118 @@
+/*
+ * Design tokens. Every colour is a light-dark(light, dark) pair, so the theme follows the OS
+ * by default and `data-theme` on <html> pins it. Contrast pairs are verified by
+ * src/styles/contrast.test.ts.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Type: Atkinson Hyperlegible (Braille Institute) for legibility, Instrument Serif for display. */
+  --font-sans:
+    'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
+  --font-mono:
+    'Atkinson Hyperlegible Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, Consolas,
+    monospace;
+  --font-display: 'Instrument Serif', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-display: clamp(2.25rem, 1.7rem + 2.2vw, 3.25rem);
+  --text-hero: clamp(3rem, 2.6rem + 1.6vw, 3.75rem);
+
+  --leading-tight: 1.15;
+  --leading-normal: 1.5;
+  --tracking-caps: 0.08em;
+
+  /* Space: 4px grid. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  --page-max: 90rem;
+  --control-height: 2.75rem;
+
+  --duration-fast: 140ms;
+  --duration-medium: 280ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Surfaces and ink */
+  --color-page: light-dark(#f3f1ec, #0f1217);
+  --color-grid: light-dark(#dfdbd1, #1b212a);
+  --color-surface: light-dark(#fdfcf9, #161a21);
+  --color-surface-raised: light-dark(#ffffff, #1c212a);
+  --color-surface-sunken: light-dark(#ece9e2, #0c0f13);
+  --color-ink: light-dark(#17191e, #ecebe6);
+  --color-ink-2: light-dark(#464b54, #b9bdc5);
+  --color-ink-3: light-dark(#5c616a, #959ba6);
+  --color-line: light-dark(#dcd8ce, #2a313c);
+  --color-line-strong: light-dark(#8a867d, #6b7585);
+  --color-shadow: light-dark(rgb(23 25 30 / 0.14), rgb(0 0 0 / 0.55));
+
+  /* Accent: cyanotype blue, the colour of the blueprint (desired state). */
+  --color-accent: light-dark(#2448c8, #93acff);
+  --color-accent-hover: light-dark(#1b379e, #b3c5ff);
+  --color-on-accent: light-dark(#ffffff, #0f1217);
+  --color-accent-soft: light-dark(#e4e9fb, #1c2645);
+  --color-focus: light-dark(#2448c8, #a9bcff);
+
+  /* Diff sides: blueprint (desired, code) and field (actual, live). */
+  --color-desired-bg: light-dark(#e8eefc, #152039);
+  --color-desired-ink: light-dark(#1f3f9e, #aac0ff);
+  --color-actual-bg: light-dark(#fcefe4, #2b1d13);
+  --color-actual-ink: light-dark(#8f3a0c, #ffc39a);
+
+  /* Severity: a status scale validated for colour-vision deficiency, always paired with
+     a distinct icon shape and a text label. */
+  --sev-critical: light-dark(#b8194a, #f0607e);
+  --sev-high: light-dark(#e2571c, #f28c4c);
+  --sev-medium: light-dark(#d4aa00, #e8c14d);
+  --sev-low: light-dark(#2f9a57, #4fbf7f);
+  --sev-info: light-dark(#6b7584, #8b96a5);
+
+  --sev-critical-soft: light-dark(#fbe9ee, #3b1622);
+  --sev-high-soft: light-dark(#fdeee6, #3a2114);
+  --sev-medium-soft: light-dark(#fbf3d6, #352b0e);
+  --sev-low-soft: light-dark(#e6f4ec, #123222);
+  --sev-info-soft: light-dark(#eceef1, #242a33);
+
+  --sev-critical-glyph: light-dark(#ffffff, #111318);
+  --sev-high-glyph: light-dark(#ffffff, #111318);
+  --sev-medium-glyph: light-dark(#17191e, #111318);
+  --sev-low-glyph: light-dark(#ffffff, #111318);
+  --sev-info-glyph: light-dark(#ffffff, #111318);
+
+  /* Logo */
+  --logo-bg: light-dark(#1f3a8f, #253a7a);
+  --logo-desired: #f5f3ee;
+  --logo-actual: #f2914a;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-medium: 0ms;
+  }
+}

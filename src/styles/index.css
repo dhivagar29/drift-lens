@@ -1,0 +1,23 @@
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+@import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
+@import '@fontsource/instrument-serif/latin-400.css';
+@import './tokens.css';
+@import './base.css';
+@import './controls.css';
+@import './overview.css';
+@import './workspace.css';
+@import './dialogs.css';
+
+.app-main {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) 0;
+}
+
+@media (min-width: 40rem) {
+  .app-header__inner,
+  .app-main,
+  .app-footer {
+    padding-inline: var(--space-6);
+  }
+}

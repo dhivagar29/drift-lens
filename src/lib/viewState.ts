@@ -35,14 +35,18 @@ export function defaultViewState(scenarioId: string): ViewState {
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value) => b.includes(value));
 
+/** How many filter controls (kind, severity, type, hide reviewed) differ from the defaults. */
+export function countActiveFilters(state: Filters): number {
+  return [
+    !sameList(state.kinds, DEFAULT_FILTERS.kinds),
+    !sameList(state.severities, DEFAULT_FILTERS.severities),
+    state.type !== DEFAULT_FILTERS.type,
+    state.hideReviewed !== DEFAULT_FILTERS.hideReviewed,
+  ].filter(Boolean).length;
+}
+
 export function filtersAreDefault(state: Filters): boolean {
-  return (
-    sameList(state.kinds, DEFAULT_FILTERS.kinds) &&
-    sameList(state.severities, DEFAULT_FILTERS.severities) &&
-    state.type === DEFAULT_FILTERS.type &&
-    state.query === DEFAULT_FILTERS.query &&
-    state.hideReviewed === DEFAULT_FILTERS.hideReviewed
-  );
+  return countActiveFilters(state) === 0 && state.query === DEFAULT_FILTERS.query;
 }
 
 /**
