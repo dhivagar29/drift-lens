@@ -60,7 +60,7 @@ export interface DiffOptions {
   nullEqualsAbsent?: boolean;
 }
 
-export const DEFAULT_IDENTITY_KEYS: readonly string[] = ['id', 'name', 'key', 'sid'];
+const DEFAULT_IDENTITY_KEYS: readonly string[] = ['id', 'name', 'key', 'sid'];
 
 interface DiffContext {
   ignore: readonly PathPattern[];

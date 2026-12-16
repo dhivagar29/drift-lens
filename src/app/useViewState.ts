@@ -3,7 +3,7 @@ import { parseViewHash, serializeViewHash } from '../lib/viewState';
 import { viewReducer } from './viewReducer';
 
 /** Hash writes are coalesced so fast typing never trips browser history rate limits. */
-export const HASH_WRITE_DELAY_MS = 120;
+const HASH_WRITE_DELAY_MS = 120;
 
 /**
  * View state that lives in the URL hash: read on load, written back (without adding

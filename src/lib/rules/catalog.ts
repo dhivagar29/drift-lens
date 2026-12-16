@@ -35,9 +35,9 @@ const allowStatement = (extra: Condition): Condition => ({
   some: { all: [{ path: 'effect', equals: 'Allow' }, extra] },
 });
 
-export const ADMIN_PORTS: readonly number[] = [22, 3389];
-export const DATABASE_PORTS: readonly number[] = [1433, 3306, 5432, 6379, 27017];
-export const STATEFUL_TYPES: readonly string[] = [
+const ADMIN_PORTS: readonly number[] = [22, 3389];
+const DATABASE_PORTS: readonly number[] = [1433, 3306, 5432, 6379, 27017];
+const STATEFUL_TYPES: readonly string[] = [
   'aws_s3_bucket',
   'aws_db_instance',
   'aws_dynamodb_table',
