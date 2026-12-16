@@ -60,8 +60,8 @@ export function SummaryPanel({ summary, reviewedCount, onClearReviewed }: Summar
           {DRIFT_KINDS.map((kind) => (
             <li key={kind} className="kind-tile" data-kind={kind}>
               <KindIcon kind={kind} className="kind-tile__icon" />
-              <span className="kind-tile__count">{summary.byKind[kind]}</span>
-              <span className="kind-tile__label">{KIND_LABELS[kind]}</span>
+              <span className="kind-tile__count">{summary.byKind[kind]}</span>{' '}
+              <span className="kind-tile__label">{KIND_LABELS[kind]}</span>{' '}
               <span className="kind-tile__hint">{KIND_DESCRIPTIONS[kind]}</span>
             </li>
           ))}

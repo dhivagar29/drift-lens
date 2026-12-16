@@ -83,19 +83,20 @@ export function ResourceList({
               onKeyDown(event, index, item.address);
             }}
           >
-            <span className="resource__name">{item.id}</span>
+            {/* Explicit spaces keep the option's accessible name readable word by word. */}
+            <span className="resource__name">{item.id}</span>{' '}
             <span className="resource__meta">
-              {resourceTypeLabel(item.type)}
+              {resourceTypeLabel(item.type)}{' '}
               <span className="resource__dot" aria-hidden="true">
                 ·
-              </span>
+              </span>{' '}
               {changeSummary(item)}
-            </span>
+            </span>{' '}
             <span className="resource__badges">
-              {item.review && <SeverityBadge severity={item.review.severity} />}
+              {item.review && <SeverityBadge severity={item.review.severity} />}{' '}
               <KindBadge kind={item.kind} />
-            </span>
-            {finding && <span className="resource__finding">{finding.title}</span>}
+            </span>{' '}
+            {finding && <span className="resource__finding">{finding.title}</span>}{' '}
             {reviewed && (
               <span className="resource__reviewed">
                 <CheckIcon />

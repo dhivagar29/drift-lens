@@ -228,8 +228,8 @@ export function ResourceDetail({
         </h2>
         <p className="detail__address">{item.address}</p>
         <p className="detail__badges">
-          {item.review && <SeverityBadge severity={item.review.severity} />}
-          <KindBadge kind={item.kind} />
+          {item.review && <SeverityBadge severity={item.review.severity} />}{' '}
+          <KindBadge kind={item.kind} />{' '}
           {item.kind === 'changed' && (
             <span className="detail__count">{pluralize(item.changes.length, 'field change')}</span>
           )}

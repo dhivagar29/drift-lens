@@ -67,11 +67,10 @@ export function FilterBar({ state, dispatch, summary, types, searchRef }: Filter
           }}
         >
           <FilterIcon />
-          Filters
+          Filters{' '}
           {active > 0 && (
             <span className="count-pill">
-              {active}
-              <span className="visually-hidden"> active</span>
+              {active} <span className="visually-hidden">active</span>
             </span>
           )}
         </button>
@@ -92,7 +91,7 @@ export function FilterBar({ state, dispatch, summary, types, searchRef }: Filter
                   }}
                 />
                 <KindIcon kind={kind} className="chip__icon" />
-                <span>{KIND_LABELS[kind]}</span>
+                <span>{KIND_LABELS[kind]}</span>{' '}
                 <span className="chip__count">{summary.byKind[kind]}</span>
               </label>
             ))}
@@ -113,7 +112,7 @@ export function FilterBar({ state, dispatch, summary, types, searchRef }: Filter
                   }}
                 />
                 <SeverityIcon severity={severity} className="chip__icon" />
-                <span>{SEVERITY_LABELS[severity]}</span>
+                <span>{SEVERITY_LABELS[severity]}</span>{' '}
                 <span className="chip__count">{summary.bySeverity[severity]}</span>
               </label>
             ))}
