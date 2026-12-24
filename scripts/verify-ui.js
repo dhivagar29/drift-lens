@@ -83,8 +83,19 @@ function launchChrome(profileDir) {
       '--mute-audio',
       'about:blank',
     ],
-    { stdio: ['ignore', 'ignore', 'pipe'] },
+    { stdio: ['ignore', 'ignore', 'pipe'], detached: true },
   );
+  // Never leave Chrome running if this script exits early or is interrupted.
+  process.once('exit', () => {
+    try {
+      process.kill(-chrome.pid, 'SIGKILL');
+    } catch {
+      // Already gone.
+    }
+  });
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.once(signal, () => process.exit(130));
+  }
   const endpoint = new Promise((resolveEndpoint, reject) => {
     let stderr = '';
     const timer = setTimeout(() => {
@@ -504,12 +515,23 @@ async function main() {
     record('browser session', false, error instanceof Error ? error.message : String(error));
   } finally {
     cdp?.close();
-    chrome.kill();
-    await new Promise((r) => {
-      if (chrome.exitCode !== null) r();
+    const exited = new Promise((r) => {
+      if (chrome.exitCode !== null || chrome.signalCode !== null) r();
       else chrome.once('exit', r);
     });
-    rmSync(profileDir, { recursive: true, force: true });
+    // Chrome runs in its own process group; signal the group so helpers exit too.
+    try {
+      process.kill(-chrome.pid, 'SIGTERM');
+    } catch {
+      chrome.kill();
+    }
+    await exited;
+    try {
+      // Helper processes can still be flushing the profile for a moment; retry.
+      rmSync(profileDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch (error) {
+      console.warn(`warning: could not remove ${profileDir}: ${error.message}`);
+    }
   }
 
   const failed = results.filter((r) => !r.ok).length;
