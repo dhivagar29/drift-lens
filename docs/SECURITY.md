@@ -1,6 +1,6 @@
 # Security and threat model
 
-Draft — pending security owner sign-off
+Signed off by Elliot (CISO) on 24 Dec 2026 at commit e7b628c, with follow-ups listed under "Summary of gaps".
 
 This is a threat model for Drift Lens as it exists in this repository: a static,
 client-side React app with no backend, built by Vite and checked by GitHub Actions. Each
@@ -21,9 +21,10 @@ could not be checked from the repository is marked **not verified**.
   browser API with side effects is `navigator.clipboard.writeText` for "Copy link".
 - **Build and CI**: `npm ci` from `package-lock.json`, then typecheck, lint, format check,
   tests and build in `.github/workflows/ci.yml`.
-- **Hosting**: a local `.vercel/` directory indicates the project is linked to Vercel. The
-  repository contains no `vercel.json` or other deploy configuration, so the hosting setup
-  is **not verified** here.
+- **Hosting**: The Vercel project `drift-lens` is connected to this GitHub repo with
+  production branch `main`. Production is served at https://drift-lens-eta.vercel.app.
+  Preview deployments require Vercel Authentication. The repository contains no
+  `vercel.json` or other deploy configuration.
 
 ## Assets
 
@@ -121,14 +122,16 @@ In place (verified in repo):
 - `package-lock.json` is committed and CI installs with `npm ci`, so builds use the exact
   locked versions and integrity hashes.
 - The headless browser check (`scripts/verify-ui.js`) uses the system Chrome and Node
-  built-ins rather than adding a browser-automation dependency.
+  built-ins rather than adding a browser-automation dependency. It is local verification
+  tooling and is not shipped in the production bundle.
 - One `overrides` entry (`eslint-plugin-jsx-a11y` peer range for ESLint) is documented in
   the README.
 
 Gaps:
 
 - No automated dependency update or vulnerability alerting configured in the repository
-  (no Dependabot or Renovate config); GitHub-side settings **not verified**.
+  (no Dependabot or Renovate config). Dependabot alerts and security updates are disabled
+  (checked 24 Dec 2026).
 - No `npm audit` (or equivalent) step in CI.
 - Install scripts are not disabled (`npm ci --ignore-scripts` is not used); which
   dependencies run install scripts has **not been audited**.
@@ -150,8 +153,9 @@ In place (verified in `.github/workflows/ci.yml`):
 - The workflow references no secrets, has a 15-minute timeout and cancels superseded runs.
 - The only cache is `actions/setup-node`'s npm download cache.
 
-Not verified: branch protection on `main`, required status checks, required reviews and
-who can approve workflow runs from first-time contributors (repository settings, not code).
+Branch protection: `main` has no branch protection or rulesets and auto-deploys to
+production (checked 24 Dec 2026). Who can approve workflow runs from first-time
+contributors is **not verified**.
 
 ### Vercel deploy
 
@@ -161,15 +165,16 @@ In place (verified in repo): `.gitignore` excludes `.vercel`, the Vercel CLI's l
 project link, so it is not committed from a fresh clone. Nothing else about the deploy can
 be verified from the repository.
 
-Not verified / gaps:
+Gaps:
 
-- There is no `vercel.json`, so no Content-Security-Policy, `X-Content-Type-Options`,
-  `Referrer-Policy`, `Permissions-Policy` or frame-ancestors / `X-Frame-Options` headers
-  are configured in code. What Vercel sends by default has **not been verified**.
+- There is no `vercel.json`. Production sends HSTS only, with no Content-Security-Policy,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy`, frame protection
+  (`X-Frame-Options` / `frame-ancestors`) or `Permissions-Policy` (checked 24 Dec 2026).
 - `index.html` contains no CSP `<meta>` tag. Its inline theme script would need a hash or
   nonce under a strict CSP.
-- Vercel project settings (who can deploy, Git integration scope, preview deployment
-  protection, environment variables) are **not verified**.
+- Preview deployments are behind Vercel sign-in (Vercel Authentication).
+- Who can deploy, the Git integration scope and environment variables are **not
+  verified**.
 
 ### Secrets
 
@@ -186,18 +191,27 @@ In place (verified):
   tokens, private key blocks, JWTs, long base64 blobs) and credential-like attribute names
   in scenario data, and enforces the synthetic account id, IP ranges and domains.
 
-Gaps: no repository-wide secret scanning in CI (the data guard covers scenario files only);
-GitHub secret scanning or push protection settings are **not verified**.
+Status: GitHub secret scanning and push protection are enabled (checked 24 Dec 2026), so
+this is done. There is still no repository-wide secret scanning step in CI, but the data
+guard on scenario files plus GitHub's scanning covers the repository.
 
 ## Summary of gaps (suggested follow-ups)
 
-1. Add security headers (at least CSP, `X-Content-Type-Options: nosniff`,
-   `Referrer-Policy`, `frame-ancestors`) via `vercel.json` or the host, and move the inline
-   theme script to a hashed or external script.
-2. Enable dependency update and vulnerability alerts; consider an `npm audit` step.
-3. Pin GitHub Actions to commit SHAs.
-4. Confirm branch protection, required checks and Vercel deploy permissions.
-5. Consider repository-wide secret scanning (GitHub push protection or a CI step).
+Follow-ups after merge. None of them block the merge.
+
+1. Add a `vercel.json` with security headers (at least CSP, `X-Content-Type-Options: nosniff`,
+   `Referrer-Policy`, frame protection and `Permissions-Policy`), using a hash for the
+   inline theme script in `index.html`.
+2. Add a ruleset on `main`: require a pull request and the CI check, and block force pushes
+   and deletion. Today `main` has no branch protection or rulesets and auto-deploys to
+   production.
+3. Turn on Dependabot alerts and security updates.
+4. Pin `actions/checkout` and `actions/setup-node` to commit SHAs.
+5. Optionally add `npm audit` to CI.
+
+Done: GitHub secret scanning and push protection are enabled.
+
+Items 2 and 3 change repository settings and need the repository owner's approval.
 
 ## Out of scope
 
