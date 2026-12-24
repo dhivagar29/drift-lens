@@ -281,8 +281,10 @@ Vitest runs all tests in jsdom:
 ```
 .
 ├── .github/workflows/ci.yml   # typecheck, lint, format check, test, build
-├── docs/                      # logo and screenshots used by this README
+├── .claude/skills/verify/     # Claude Code skill: full verification run
+├── docs/                      # principles docs, logo and README screenshots
 ├── public/favicon.svg
+├── scripts/verify-ui.js       # headless Chrome check of the served build
 ├── src/
 │   ├── lib/                   # framework-free core
 │   │   ├── diff.ts            # snapshot and value diffing
@@ -316,6 +318,13 @@ Vitest runs all tests in jsdom:
 - **Testing**: Vitest, Testing Library, user-event and axe-core.
 - **Linting**: ESLint 10 with type-checked `typescript-eslint` rules, React Hooks and `jsx-a11y` (strict); `package.json` overrides `eslint-plugin-jsx-a11y`'s ESLint peer range because the plugin works with ESLint 10 but has not widened its declared range yet.
 - No backend, no analytics, no external requests at runtime.
+
+## Verification and principles
+
+- **End-to-end check**: the [`verify` skill](.claude/skills/verify/SKILL.md) runs the CI steps, serves the build with `vite preview` and runs `npm run verify:ui`, a headless Chrome check (page load, scenario switcher, detail panel and mobile drawer, console errors, axe-core in both themes) that needs no extra dependencies. Screenshots go to the git-ignored `verify-output/`.
+- [Product principles](docs/PRODUCT.md): who it is for, the review workflow, non-goals and the synthetic-data rule.
+- [Design principles](docs/DESIGN.md): accessibility, responsiveness, theming and the severity colour system.
+- [Security and threat model](docs/SECURITY.md) (draft): assets, trust boundaries, mitigations in place and known gaps.
 
 ## License
 

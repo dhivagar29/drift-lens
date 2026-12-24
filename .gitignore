@@ -21,3 +21,9 @@ Thumbs.db
 # Local environment files
 .env
 .env.*
+
+# Headless browser check output (scripts/verify-ui.js)
+verify-output/
+
+# Vercel CLI project link (local only)
+.vercel
