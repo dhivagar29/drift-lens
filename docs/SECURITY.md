@@ -157,7 +157,9 @@ who can approve workflow runs from first-time contributors (repository settings,
 
 Threat: unauthorised deploys, exposed preview deployments, or missing security headers.
 
-In place: none that can be verified from the repository.
+In place (verified in repo): `.gitignore` excludes `.vercel`, the Vercel CLI's local
+project link, so it is not committed from a fresh clone. Nothing else about the deploy can
+be verified from the repository.
 
 Not verified / gaps:
 
@@ -168,8 +170,6 @@ Not verified / gaps:
   nonce under a strict CSP.
 - Vercel project settings (who can deploy, Git integration scope, preview deployment
   protection, environment variables) are **not verified**.
-- `.vercel/` is ignored in the current working copy, but **not** by the repository's
-  `.gitignore`; a fresh clone relies on each developer's local or global ignore rules.
 
 ### Secrets
 
@@ -180,7 +180,7 @@ In place (verified):
 - The app reads no environment variables (`import.meta.env` is not used in `src/`), so
   nothing from `.env*` files is embedded in the bundle. Vite only exposes `VITE_`-prefixed
   variables, and only when referenced.
-- `.gitignore` excludes `.env` and `.env.*`.
+- `.gitignore` excludes `.env`, `.env.*` and `.vercel`.
 - CI uses no secrets.
 - `src/data/scenarios.test.ts` fails the build on secret-shaped strings (cloud access keys,
   tokens, private key blocks, JWTs, long base64 blobs) and credential-like attribute names
@@ -196,9 +196,8 @@ GitHub secret scanning or push protection settings are **not verified**.
    theme script to a hashed or external script.
 2. Enable dependency update and vulnerability alerts; consider an `npm audit` step.
 3. Pin GitHub Actions to commit SHAs.
-4. Add `.vercel` to `.gitignore`.
-5. Confirm branch protection, required checks and Vercel deploy permissions.
-6. Consider repository-wide secret scanning (GitHub push protection or a CI step).
+4. Confirm branch protection, required checks and Vercel deploy permissions.
+5. Consider repository-wide secret scanning (GitHub push protection or a CI step).
 
 ## Out of scope
 
